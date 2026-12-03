@@ -20,12 +20,15 @@ temp/
 __pycache__/
 *.py[cod]
 
+# Pytest cache
+.pytest_cache/
+
 # Jupyter notebook checkpoints
 .ipynb_checkpoints/
 
 # Local Conda and Python environments
 env/
-.env/
+.env
 .conda/
 .venv/
 venv/
@@ -34,6 +37,14 @@ venv/
 *.bam
 *.sam
 
+# Editor files
+.vscode/
+.idea/
+*.swp
+
 # Operating system files
 .DS_Store
 Thumbs.db
+
+# Unit tests (stored in NEST repository)
+.tests/

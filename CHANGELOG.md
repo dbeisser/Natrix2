@@ -5,6 +5,15 @@ This document summarizes all notable changes to **Natrix2**, including updates, 
 
 ---
 
+### [2026-12-03]
+
+- Ignore local `.tests/` and `.pytest_cache/` in `.gitignore`
+- Add Illumina test run unit tests to [NEST](https://github.com/d11ustn/NEST)
+- Validate workflow execution using the provided test datasets
+- Update the Docker image with the latest changes
+
+---
+
 ### [2026-11-18]
 
 - Improve code documentation in `prinseq.py`
