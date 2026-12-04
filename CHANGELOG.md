@@ -1,7 +1,23 @@
 [Natrix2 – Bioinformatics Pipeline](https://github.com/dbeisser/Natrix2)
 
+---
+
 # Changelog
 This document summarizes all notable changes to **Natrix2**, including updates, fixes, and improvements across releases. It is intended to provide a clear overview of the project's development history. For the most recent updates, ongoing changes, and experimental features, please refer to the [dev branch](https://github.com/dbeisser/Natrix2/tree/dev).
+
+---
+
+### [2026-12-04]
+
+- Add header and reorder output in `create_dataframe.py`
+- Use `df.loc[i, col]` for pandas 3 compatibility
+- Exit with non-zero status on uncompressed FASTQ files
+- Replace `ValueError` traceback with plain error message
+- Unify error formatting and remove debug output
+- Add module docstring and revise comments
+- Add `nodefaults` to conda environment files
+- Validate workflow execution using the provided test datasets
+- Update the Docker image with the latest changes
 
 ---
 
