@@ -2,6 +2,8 @@ name: dada2
 channels:
   - conda-forge
   - bioconda
-  - defaults
+  - nodefaults
 dependencies:
-  - bioconductor-dada2=1.30.0
+  - bioconductor-dada2=1.38.0
+  - python=3.13
+  - cpython=3.13.11

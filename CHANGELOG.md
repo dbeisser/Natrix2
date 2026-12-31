@@ -7,6 +7,38 @@ This document summarizes all notable changes to **Natrix2**, including updates, 
 
 ---
 
+### [2026-12-31]
+
+- Use the configured SILVA release for BLAST
+- Improve sequence ID normalization across workflows
+- Fix duplicate abundance counts after MUMU post-clustering
+- Preserve abundances and metadata during MUMU merging
+- Refactor and rename BLAST and Mothur MUMU merge scripts
+- Document non-retained OTUs after MUMU post-clustering
+- Organize MUMU results in dedicated output directories
+- Standardize MUMU output tables across classification methods
+- Consolidate BLAST annotation merging into a single script
+- Refactor and rename the Mothur merge script
+- Preserve existing Nanopore and VSEARCH hit selection
+- Preserve historical OTU ordering for MUMU reproducibility
+- Detect conflicting taxonomies and duplicate sequence IDs
+- Preserve unclassified OTUs and ASVs during merging
+- Preserve taxonomic names during bootstrap value removal
+- Validate sequence integrity and sample abundances
+- Standardize BLAST output tables across reference databases
+- Refactor and rename the representative FASTA generation script
+- Select FASTA input columns by name instead of position
+- Add input validation and logging to FASTA generation
+- Add adjustable MUMU post-clustering parameters to the config
+- Improve code documentation and maintainability
+- Prevent empty taxonomy filters from excluding annotations
+- Update the DADA2 Conda environment
+- Redirect database download output exclusively to log files
+- Validate workflow execution using the provided test datasets
+- Update the Docker image with the latest changes
+
+---
+
 ### [2026-12-04]
 
 - Add header and reorder output in `create_dataframe.py`

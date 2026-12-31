@@ -50,11 +50,11 @@ rule all:
         # Create classified tables for all selected MOTHUR databases.
         expand(os.path.join(config["general"]["output_dir"],"finalData/{database}/OTU_table.csv"), database=config['classify']['database']) if config['classify']['mothur'] else [],
         # Add MUMU-refined MOTHUR tables when the OTU/MUMU options are enabled.
-        expand(os.path.join(config["general"]["output_dir"],"finalData/{database}/OTU_table_mumu.csv"), database=config['classify']['database']) if config["general"]["seq_rep"] == "OTU" and  config['classify']['mothur'] and config['postcluster']['mumu'] else [],
+        expand(os.path.join(config["general"]["output_dir"],"finalData/{database}/mumu/OTU_table_mumu.csv"), database=config['classify']['database']) if config["general"]["seq_rep"] == "OTU" and  config['classify']['mothur'] and config['postcluster']['mumu'] else [],
         # Create classified tables for the selected BLAST databases.
         expand(os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/OTU_table.csv"), database=config['blast']['database'].lower()) if config["blast"]["blast"]  else [],
         # Add MUMU-refined BLAST tables when OTU, BLAST and MUMU are enabled.
-        expand(os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/OTU_table_mumu.csv"), database=config['blast']['database'].lower()) if config["general"]["seq_rep"] == "OTU" and  config["blast"]["blast"] and config['postcluster']['mumu'] else [],
+        expand(os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/mumu/OTU_table_mumu.csv"), database=config['blast']['database'].lower()) if config["general"]["seq_rep"] == "OTU" and  config["blast"]["blast"] and config['postcluster']['mumu'] else [],
 
 # Prefer assembly when multiple rules can generate the same output
 # For non-Nanopore runs, prefer assembly if rules overlap in output.

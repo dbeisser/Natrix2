@@ -67,9 +67,13 @@ merge:
 clustering: "swarm" # OTU clustering method: "swarm" or "vsearch" (Nanopore supports only "vsearch")
 vsearch_id: 0.97 # Percent identity for VSEARCH OTU clustering (e.g., 0.97 = 97%)
 
-# Post-clustering filtering (OTU only)
+# Post-clustering curation for OTUs only
 postcluster:
-        mumu: TRUE # Use MUMU filtering after clustering (OTU only, e.g., TRUE)
+        mumu: TRUE # Enable MUMU post-clustering to refine OTUs
+        minimum_match: 84 # Minimum sequence similarity in percent (default: 84)
+        minimum_relative_cooccurence: 0.95 # Minimum relative co-occurrence (default: 0.95)
+        minimum_ratio: 1 # Minimum parent-to-child abundance ratio (default: 1)
+        minimum_ratio_type: "min" # Abundance ratio type: "min" or "avg" (default: "min")
 
 # MOTHUR parameters for taxonomic classification
 classify:
@@ -78,12 +82,25 @@ classify:
         method: wang # Classification method: "wang", "knn", or "zap" (default: "wang")
         database: pr2 # MOTHUR DB: pr2 (18S), eukaryome (18S), rod (18S), silva (16S/18S), unite (ITS)
         cutoff: 0 # Min. confidence (0–100), 0 = no filter (default: 0)
+
+# BLAST classification
+blast:
+        blast: FALSE # Use BLAST for taxonomic classification (TRUE or FALSE)
+        database: ncbi # BLAST DB: ncbi (nt), silva (16S/18S), eukaryome (18S), rod (18S)
+        db_path: database/ncbi/ # BLAST DB path: ncbi: database/ncbi/, silva: database/silva/silva.db, eukaryome: database/eukaryome, rod: database/rod
+        db_type: core_nt # Only for NCBI database; available DBs: core_nt (default), nt (entire database), nt_euk, nt_prok, nt_viruses, nt_others
+        drop_tax_classes: 'no_filter' # Taxonomic classes to exclude; use 'no_filter' to disable filtering or comma-separated regex (e.g., 'uncultured', '.*unclassified.*')
+        max_target_seqs: 10 # Number of BLAST hits saved per sequence or OTU (e.g., 10)
+        ident: 90.0 # Minimum identity between query and target sequence (e.g., 90.0); lower values may require manual filtering afterward
+        evalue: 1e-20 # Maximum accepted e-value (e.g., 1e-20); higher values may require manual filtering afterward
+
 # Reference database versions
 database_version:
         pr2: 5.0.0 # PR2 database version
         eukaryome: 2.0 # Eukaryome database version
         rod: 1.2 # ROD database version
         silva: 138.2 # SILVA database version
+
 # Paths to reference and taxonomy files for each database
 database_path:
         # PR2: Protist Ribosomal Reference Database
@@ -102,14 +119,3 @@ database_path:
         # UNITE Fungal ITS Database
         unite_ref: database/unite_v10.fasta # Path to UNITE reference FASTA
         unite_tax: database/unite_v10.tax # Path to UNITE taxonomy file
-
-# BLAST classification
-blast:
-        blast: FALSE # Use BLAST for taxonomic classification (TRUE or FALSE)
-        database: ncbi # BLAST DB: ncbi (nt), silva (16S/18S), eukaryome (18S), rod (18S)
-        db_path: database/ncbi/ # BLAST DB path: ncbi: database/ncbi/, silva: database/silva/silva.db, eukaryome: database/eukaryome, rod: database/rod
-        db_type: core_nt # Only for NCBI database; available DBs: core_nt (default), nt (entire database), nt_euk, nt_prok, nt_viruses, nt_others
-        drop_tax_classes: 'no_filter' # Taxonomic classes to exclude; use 'no_filter' to disable filtering or comma-separated regex (e.g., 'uncultured', '.*unclassified.*')
-        max_target_seqs: 10 # Number of BLAST hits saved per sequence or OTU (e.g., 10)
-        ident: 90.0 # Minimum identity between query and target sequence (e.g., 90.0); lower values may require manual filtering afterward
-        evalue: 1e-20 # Maximum accepted e-value (e.g., 1e-20); higher values may require manual filtering afterward

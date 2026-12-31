@@ -15,7 +15,7 @@ if config['classify']['mothur']:
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/mumu/generate_otu_fasta/{database}.log")
         script:
-            "../scripts/utilities/generate_fasta.py"
+            "../scripts/utilities/generate_otu_fasta.py"
 
     # Search OTU sequences against the same FASTA using VSEARCH.
     # Require at least 84% identity and 90% query coverage; write query,
@@ -44,32 +44,47 @@ if config['classify']['mothur']:
         output:
             temp(expand(os.path.join(config["general"]["output_dir"], "mothur/{database}/OTU_table_mumu.tmp"), database=config['classify']['database'])),
             expand(os.path.join(config["general"]["output_dir"],"mothur/{database}/OTU_table_mumu.csv"), database=config['classify']['database'])
+        params:
+            minimum_match=config["postcluster"].get("minimum_match", 84),
+            minimum_relative_cooccurence=config["postcluster"].get("minimum_relative_cooccurence", 0.95),
+            minimum_ratio=config["postcluster"].get("minimum_ratio", 1),
+            minimum_ratio_type=config["postcluster"].get("minimum_ratio_type", "min")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/mumu/run_mumu.log")
         conda:
             "../envs/classification/mumu.yaml"
         shell:
             """
-            	# Write the MUMU input table; send diagnostic output through tee.
-            	cut -d "," -f 1,3- {input[0]} --output-delimiter="\t" 2>&1 > {output[0]} | tee {log:q};
-            	# Run MUMU and request its tool log using --log.
-            	mumu --otu_table {output[0]} --match_list {input[1]} --new_otu_table {output[1]} --log {log}
+                # Prepare the tab-separated abundance table for MUMU.
+                cut -d "," -f 1,3- {input[0]:q} --output-delimiter="\t" 2>&1 > {output[0]:q} | tee {log:q}
+
+                # Run MUMU with configurable post-clustering parameters.
+                mumu \
+                    --otu_table {output[0]:q} \
+                    --match_list {input[1]:q} \
+                    --new_otu_table {output[1]:q} \
+                    --minimum_match {params.minimum_match} \
+                    --minimum_relative_cooccurence {params.minimum_relative_cooccurence} \
+                    --minimum_ratio {params.minimum_ratio} \
+                    --minimum_ratio_type {params.minimum_ratio_type:q} \
+                    --log {log:q}
             """
 
-    # Combine the curated MUMU table with the existing MOTHUR result table
-    # and write the resulting data, abundance, and metadata tables.
+    # Merge MUMU-refined abundances with the original Mothur annotations.
+    # Write post-clustering results to a dedicated MUMU directory.
     rule merge_mumu_mothur_output:
         input:
-            os.path.join(config["general"]["output_dir"],"mothur/{database}/OTU_table_mumu.csv"),
-        	os.path.join(config["general"]["output_dir"],"finalData/{database}/full_table.csv"),
+            os.path.join(config["general"]["output_dir"], "mothur/{database}/OTU_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/{database}/full_table.csv"),
         output:
-            os.path.join(config["general"]["output_dir"],"finalData/{database}/full_table_mumu.csv"),
-            os.path.join(config["general"]["output_dir"],"finalData/{database}/OTU_table_mumu.csv"),
-            os.path.join(config["general"]["output_dir"],"finalData/{database}/metadata_table_mumu.csv")
+            os.path.join(config["general"]["output_dir"], "finalData/{database}/mumu/full_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/{database}/mumu/OTU_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/{database}/mumu/metadata_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/{database}/mumu/non_retained_otus_mumu.csv")
         log:
-            os.path.join(config["general"]["output_dir"],"logfiles/mumu/merge_mumu_mothur_output/{database}.log")
+            os.path.join(config["general"]["output_dir"], "logfiles/mumu/merge_mumu_mothur_output/{database}.log")
         script:
-            "../scripts/utilities/merge_mumu_output.py"
+            "../scripts/utilities/merge_mumu_mothur_output.py"
 
 # [Classifier-specific workflow: BLAST]
 else:
@@ -82,7 +97,7 @@ else:
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/mumu/generate_otu_fasta.log")
         script:
-            "../scripts/utilities/generate_fasta.py"
+            "../scripts/utilities/generate_otu_fasta.py"
 
     # Search OTU sequences against the same FASTA using VSEARCH.
     # Require at least 84% identity and 90% query coverage; write query,
@@ -111,30 +126,45 @@ else:
         output:
             temp(expand(os.path.join(config["general"]["output_dir"], "blast/OTU_table_mumu.tmp"), database=config['classify']['database'])),
             expand(os.path.join(config["general"]["output_dir"],"blast/OTU_table_mumu.csv"), database=config['classify']['database'])
+        params:
+            minimum_match=config["postcluster"].get("minimum_match", 84),
+            minimum_relative_cooccurence=config["postcluster"].get("minimum_relative_cooccurence", 0.95),
+            minimum_ratio=config["postcluster"].get("minimum_ratio", 1),
+            minimum_ratio_type=config["postcluster"].get("minimum_ratio_type", "min")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/mumu/run_mumu.log")
         conda:
             "../envs/classification/mumu.yaml"
         shell:
             """
-            	# Write the MUMU input table; send diagnostic output through tee.
-            	cut -d "," -f 1,3- {input[0]} --output-delimiter="\t" 2>&1 > {output[0]} | tee {log:q};
-            	# Run MUMU and request its tool log using --log.
-            	mumu --otu_table {output[0]} --match_list {input[1]} --new_otu_table {output[1]} --log {log}
+                # Prepare the tab-separated abundance table for MUMU.
+                cut -d "," -f 1,3- {input[0]:q} --output-delimiter="\t" 2>&1 > {output[0]:q} | tee {log:q}
+
+                # Run MUMU with configurable post-clustering parameters.
+                mumu \
+                    --otu_table {output[0]:q} \
+                    --match_list {input[1]:q} \
+                    --new_otu_table {output[1]:q} \
+                    --minimum_match {params.minimum_match} \
+                    --minimum_relative_cooccurence {params.minimum_relative_cooccurence} \
+                    --minimum_ratio {params.minimum_ratio} \
+                    --minimum_ratio_type {params.minimum_ratio_type:q} \
+                    --log {log:q}
             """
 
-    # Combine the curated MUMU table with the existing BLAST result table.
-    # Write result tables and a file for sequence IDs not merged by the script.
+    # Merge MUMU-refined abundances with the original BLAST annotations.
+    # Write post-clustering results to a dedicated MUMU directory.
+    # Document OTUs that are no longer retained after post-clustering.
     rule merge_mumu_blast_output:
         input:
-            os.path.join(config["general"]["output_dir"],"blast/OTU_table_mumu.csv"),
-        	os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/full_table.csv"),
+            os.path.join(config["general"]["output_dir"], "blast/OTU_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/blast_{database}/full_table.csv"),
         output:
-            os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/full_table_mumu.csv"),
-            os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/OTU_table_mumu.csv"),
-            os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/metadata_table_mumu.csv"),
-            os.path.join(config["general"]["output_dir"],"finalData/blast_{database}/unmerged_seqids.csv")
+            os.path.join(config["general"]["output_dir"], "finalData/blast_{database}/mumu/full_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/blast_{database}/mumu/OTU_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/blast_{database}/mumu/metadata_table_mumu.csv"),
+            os.path.join(config["general"]["output_dir"], "finalData/blast_{database}/mumu/non_retained_otus_mumu.csv")
         log:
-            os.path.join(config["general"]["output_dir"],"logfiles/mumu/merge_mumu_blast_output/{database}.log")
+            os.path.join(config["general"]["output_dir"], "logfiles/mumu/merge_mumu_blast_output/{database}.log")
         script:
-            "../scripts/utilities/merge_mumu_output_2.py"
+            "../scripts/utilities/merge_mumu_blast_output.py"

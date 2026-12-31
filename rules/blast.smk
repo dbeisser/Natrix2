@@ -19,24 +19,25 @@ if config["blast"]["database"] == "silva":
             expand(config["blast"]["db_path"] + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
             config["blast"]["db_path"] + ".fasta"
         params:
-            db_path=config["blast"]["db_path"]
+            db_path=config["blast"]["db_path"],
+            db_version=config["database_version"]["silva"]
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/make_silva_db.log")
         conda:
             "../envs/classification/blast.yaml"
         shell:
             """
-                # Find the latest SILVA release (variables are not piped, otherwise they would be lost)
-                dir_name=$(dirname {params[0]})
-                latest_file=$(wget -qO- https://ftp.arb-silva.de/current/Exports/ | grep -oP 'SILVA_\d+\.\d+_SSURef_tax_silva.fasta.gz' | sort -V | tail -n 1)
-                echo "Latest SILVA release: $latest_file" 2>&1 | tee {log:q}
+                # Use the configured SILVA release
+                dir_name=$(dirname {params.db_path:q})
+                mkdir -p "$dir_name"
+                echo "SILVA release: {params.db_version}" 2>&1 | tee {log:q}
 
-                # Download and decompress SILVA (stderr to log, sequences to FASTA file)
-                wget -P $dir_name/ --progress=bar https://ftp.arb-silva.de/current/Exports/$latest_file 2>&1 | tee -a {log:q}
-                pigz -d -c $dir_name/$latest_file 2>&1 > $dir_name/silva.db.fasta | tee -a {log:q}
+                # Download and decompress SILVA; write download messages only to the log file
+                wget --progress=bar -O {params.db_path:q}.fasta.gz https://www.arb-silva.de/fileadmin/silva_databases/release_{params.db_version}/Exports/SILVA_{params.db_version}_SSURef_tax_silva.fasta.gz >> {log:q} 2>&1
+                pigz -dc {params.db_path:q}.fasta.gz 2>&1 > {params.db_path:q}.fasta | tee -a {log:q}
 
                 # Build BLAST database
-                makeblastdb -in $dir_name/silva.db.fasta -dbtype nucl -parse_seqids -out $dir_name/silva.db -blastdb_version 5 2>&1 | tee -a {log:q}
+                makeblastdb -in {params.db_path:q}.fasta -dbtype nucl -parse_seqids -out {params.db_path:q} -blastdb_version 5 2>&1 | tee -a {log:q}
             """
 
     # Build a taxonomic lineage table from the SILVA reference FASTA headers.
@@ -74,10 +75,10 @@ elif config["blast"]["database"] == "ncbi":
             "../envs/classification/blast.yaml"
         shell:
             """
-                # Download NCBI database; log stdout and stderr to file and terminal
+                # Download NCBI database; write download messages only to the log file
                 mkdir -p {params.db_dir} 2>&1 | tee {log:q}
                 echo "[{params.db_type}] Downloading into: {params.db_dir}" 2>&1 | tee -a {log:q}
-                ( cd {params.db_dir} && update_blastdb.pl --source aws --decompress --verbose --verbose {params.db_type} ) 2>&1 | tee -a {log:q}
+                ( cd {params.db_dir} && update_blastdb.pl --source aws --decompress --verbose --verbose {params.db_type} ) >> {log:q} 2>&1
                 echo "[{params.db_type}] Done." 2>&1 | tee -a {log:q}
 
                 # Create marker file after successful download
@@ -99,10 +100,10 @@ elif config["blast"]["database"] == "ncbi":
             "../envs/classification/blast.yaml"
         shell:
             """
-                # Download NCBI taxonomy; log stdout and stderr to file and terminal
+                # Download NCBI taxonomy; write download messages only to the log file
                 dir_name={params.db_path}
-                wget -N -P $dir_name/ --progress=bar ftp://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz 2>&1 | tee {log:q}
-                wget -N -P $dir_name/ --progress=bar ftp://ftp.ncbi.nlm.nih.gov/blast/db/taxdb.tar.gz 2>&1 | tee -a {log:q}
+                wget -N -P $dir_name/ --progress=bar ftp://ftp.ncbi.nlm.nih.gov/pub/taxonomy/new_taxdump/new_taxdump.tar.gz > {log:q} 2>&1
+                wget -N -P $dir_name/ --progress=bar ftp://ftp.ncbi.nlm.nih.gov/blast/db/taxdb.tar.gz >> {log:q} 2>&1
                 tar xvzf $dir_name/new_taxdump.tar.gz -C $dir_name 2>&1 | tee -a {log:q}
             """
 
@@ -140,8 +141,8 @@ elif config["blast"]["database"] == "rod":
             "../envs/classification/blast.yaml"
         shell:
             """
-                # Download and extract ROD; log stdout and stderr to file and terminal
-                wget -O database/v{params.db_version}-goldenrod.zip --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip 2>&1 | tee {log:q}
+                # Download and extract ROD; write download messages only to the log file
+                wget -O database/v{params.db_version}-goldenrod.zip --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip > {log:q} 2>&1
                 unzip -o database/v{params.db_version}-goldenrod.zip -d database/ 2>&1 | tee -a {log:q}
 
                 # Decompress and clean FASTA headers (stderr to log, sequences to FASTA file)
@@ -193,8 +194,8 @@ elif config["blast"]["database"] == "eukaryome":
             "../envs/classification/blast.yaml"
         shell:
             """
-                # Download and extract Eukaryome; log stdout and stderr to file and terminal
-                wget -P ./database/ --progress=bar https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip 2>&1 | tee {log:q}
+                # Download and extract Eukaryome; write download messages only to the log file
+                wget -P ./database/ --progress=bar https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip > {log:q} 2>&1
                 python3 -m zipfile -e database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip database/ 2>&1 | tee -a {log:q}
 
                 # Copy FASTA and taxonomy files (stderr to log, content to file)
@@ -288,203 +289,195 @@ rule blast:
 # [Taxonomy assignment and result merging for the selected database]
 if config['blast']['blast']:
     # DATABASE: NCBI
-	if config["blast"]["database"]=="ncbi":
+    if config["blast"]["database"]=="ncbi":
 
-		# Assign full NCBI taxonomic lineages to the BLAST hits using the
-		# taxonomy IDs (staxid) and the lineage table (tax_lineage.h5).
-		# Selected taxonomic classes can be dropped via the configuration.
-		# Writes a temporary lineage table and a table containing all hits.
-		rule ncbi_taxonomy:
-			input:
-				blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
+        # Assign full NCBI taxonomic lineages to the BLAST hits using the
+        # taxonomy IDs (staxid) and the lineage table (tax_lineage.h5).
+        # Selected taxonomic classes can be dropped via the configuration.
+        # Writes a temporary lineage table and a table containing all hits.
+        rule ncbi_taxonomy:
+            input:
+                blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
                 lineage = os.path.join(config["blast"]["db_path"], "tax_lineage.h5")
-			output:
-				tax_lineage = temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")),
-				all_tax = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy_all.tsv")
-			params:
-				max_target_seqs=config["blast"]["max_target_seqs"],
-				drop_tax_classes=str(config["blast"]["drop_tax_classes"])
-			log:
-				os.path.join(config["general"]["output_dir"],"logfiles/blast/ncbi_taxonomy.log")
-			conda:
-				"../envs/classification/blast.yaml"
-			script:
-				"../scripts/classification/ncbi_taxonomy.py"
+            output:
+                tax_lineage = temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")),
+                all_tax = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy_all.tsv")
+            params:
+                max_target_seqs=config["blast"]["max_target_seqs"],
+                drop_tax_classes=str(config["blast"]["drop_tax_classes"])
+            log:
+                os.path.join(config["general"]["output_dir"],"logfiles/blast/ncbi_taxonomy.log")
+            conda:
+                "../envs/classification/blast.yaml"
+            script:
+                "../scripts/classification/ncbi_taxonomy.py"
 
-		# Combine annotated BLAST results with the selected abundance table
-		# (SWARM, VSEARCH, or filtered input as selected below).
-		# Write full, taxonomy-filtered, abundance, and metadata tables.
-		# Taxonomy filtering is applied in the merge script.
-		rule merge_results:
-			input:
-				merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
+        # Combine annotated BLAST results with the selected abundance table
+        # (SWARM, VSEARCH, or filtered input as selected below).
+        # Write full, taxonomy-filtered, abundance, and metadata tables.
+        # Taxonomy filtering is applied in the merge script.
+        rule merge_results:
+            input:
+                merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
                 if config["clustering"] == "vsearch" and config["dataset"]["nanopore"] \
                 else os.path.join(config["general"]["output_dir"],"clustering/swarm_table.csv") \
                 if config["general"]["seq_rep"] == "OTU" and not config["dataset"]["nanopore"] and config["clustering"] == "swarm" \
                 else os.path.join(config["general"]["output_dir"],"filtering/filtered_table.csv"),
-				blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
-			output:
-				complete=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/full_table.csv"),
-				filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/filtered_full_table.csv"),
-				otus=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/OTU_table.csv"),
-				metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/metadata_table.csv"),
-			params:
-				seq_rep=str(config["general"]["seq_rep"]),
-			log:
+                blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
+            output:
+                complete=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/full_table.csv"),
+                filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/filtered_full_table.csv"),
+                otus=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/OTU_table.csv"),
+                metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_ncbi/metadata_table.csv"),
+            params:
+                seq_rep=str(config["general"]["seq_rep"]),
+            log:
                 os.path.join(config["general"]["output_dir"],"logfiles/blast/merge_results.log")
-			conda:
-				"../envs/utilities/merge_results.yaml"
-			script:
-				"../scripts/utilities/merge_results_vsearch_blast.py" \
-                if config["clustering"]== "vsearch" and config["dataset"]["nanopore"] \
-                else "../scripts/utilities/merge_results.py"
+            conda:
+                "../envs/utilities/merge_results.yaml"
+            script:
+                "../scripts/utilities/merge_blast_output.py"
 
 
     # DATABASE: SILVA
-	elif config["blast"]["database"] == "silva":
+    elif config["blast"]["database"] == "silva":
 
-		# Assign SILVA taxonomic lineages to the BLAST hits using the lineage
-		# table (tax_lineage.h5). Selected taxonomic classes can be dropped
-		# via the configuration. The result is a temporary lineage table.
-		rule silva_taxonomy:
-			input:
-				blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-				lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
-			output:
-				temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
-			params:
-				drop_tax_classes=str(config["blast"]["drop_tax_classes"])
-			log:
+        # Assign SILVA taxonomic lineages to the BLAST hits using the lineage
+        # table (tax_lineage.h5). Selected taxonomic classes can be dropped
+        # via the configuration. The result is a temporary lineage table.
+        rule silva_taxonomy:
+            input:
+                blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
+                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            output:
+                temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
+            params:
+                drop_tax_classes=str(config["blast"]["drop_tax_classes"])
+            log:
                 os.path.join(config["general"]["output_dir"],"logfiles/blast/silva_taxonomy.log")
-			conda:
-				"../envs/classification/blast.yaml"
-			script:
-				"../scripts/classification/silva_taxonomy.py"
+            conda:
+                "../envs/classification/blast.yaml"
+            script:
+                "../scripts/classification/silva_taxonomy.py"
 
-		# Combine annotated BLAST results with the selected abundance table
-		# (SWARM, VSEARCH, or filtered input as selected below).
-		# Write full, taxonomy-filtered, abundance, and metadata tables.
-		# Taxonomy filtering is applied in the merge script.
-		rule merge_results:
-			input:
-				merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
+        # Combine annotated BLAST results with the selected abundance table
+        # (SWARM, VSEARCH, or filtered input as selected below).
+        # Write full, taxonomy-filtered, abundance, and metadata tables.
+        # Taxonomy filtering is applied in the merge script.
+        rule merge_results:
+            input:
+                merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
                 if config["clustering"] == "vsearch" and config["dataset"]["nanopore"] \
                 else os.path.join(config["general"]["output_dir"],"clustering/swarm_table.csv") \
                 if config["general"]["seq_rep"] == "OTU" and not config["dataset"]["nanopore"] and config["clustering"] == "swarm" \
                 else os.path.join(config["general"]["output_dir"],"filtering/filtered_table.csv"),
-				blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
-			output:
-				complete=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/full_table.csv"),
-				filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/filtered_full_table.csv"),
-				otus=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/OTU_table.csv"),
-				metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/metadata_table.csv"),
-			params:
-				seq_rep=str(config["general"]["seq_rep"]),
-			log:
+                blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
+            output:
+                complete=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/full_table.csv"),
+                filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/filtered_full_table.csv"),
+                otus=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/OTU_table.csv"),
+                metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_silva/metadata_table.csv"),
+            params:
+                seq_rep=str(config["general"]["seq_rep"]),
+            log:
                 os.path.join(config["general"]["output_dir"],"logfiles/blast/merge_results.log")
-			conda:
-				"../envs/utilities/merge_results.yaml"
-			script:
-				"../scripts/utilities/merge_results_vsearch_blast.py" \
-                if config["clustering"]== "vsearch" and config["dataset"]["nanopore"] \
-                else "../scripts/utilities/merge_results.py"
+            conda:
+                "../envs/utilities/merge_results.yaml"
+            script:
+                "../scripts/utilities/merge_blast_output.py"
 
 
     # DATABASE: Eukaryome
-	elif config["blast"]["database"] == "eukaryome":
+    elif config["blast"]["database"] == "eukaryome":
 
-		# Assign Eukaryome taxonomic lineages to the BLAST hits using the lineage
-		# table (tax_lineage.h5). Selected taxonomic classes can be dropped
-		# via the configuration. The result is a temporary lineage table.
-		rule Eukaryome_taxonomy:
-			input:
-				blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-				lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
-			output:
-				temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
-			params:
-				drop_tax_classes=str(config["blast"]["drop_tax_classes"])
-			log:
+        # Assign Eukaryome taxonomic lineages to the BLAST hits using the lineage
+        # table (tax_lineage.h5). Selected taxonomic classes can be dropped
+        # via the configuration. The result is a temporary lineage table.
+        rule Eukaryome_taxonomy:
+            input:
+                blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
+                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            output:
+                temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
+            params:
+                drop_tax_classes=str(config["blast"]["drop_tax_classes"])
+            log:
                 os.path.join(config["general"]["output_dir"],"logfiles/blast/Eukaryome_taxonomy.log")
-			conda:
-				"../envs/classification/blast.yaml"
-			script:
-				"../scripts/classification/eukaryome_taxonomy.py"
+            conda:
+                "../envs/classification/blast.yaml"
+            script:
+                "../scripts/classification/eukaryome_taxonomy.py"
 
-		# Combine annotated BLAST results with the selected abundance table
-		# (SWARM, VSEARCH, or filtered input as selected below).
-		# Write full, taxonomy-filtered, abundance, and metadata tables.
-		# Taxonomy filtering is applied in the merge script.
-		rule merge_results:
-			input:
-				merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
-                if config["clustering"] == "vsearch" and config["dataset"]["nanopore"] \
-                else os.path.join(config["general"]["output_dir"],"clustering/swarm_table.csv") \
-                if config["general"]["seq_rep"] == "OTU" and not config["dataset"]["nanopore"] and config["clustering"] == "swarm" \
-                else os.path.join(config["general"]["output_dir"],"filtering/filtered_table.csv"),
-				blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
-			output:
-				complete=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/full_table.csv"),
-				filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/filtered_full_table.csv"),
-				otus=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/OTU_table.csv"),
-				metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/metadata_table.csv"),
-			params:
-				seq_rep=str(config["general"]["seq_rep"]),
-			log:
-                os.path.join(config["general"]["output_dir"],"logfiles/blast/merge_results.log")
-			conda:
-				"../envs/utilities/merge_results.yaml"
-			script:
-				"../scripts/utilities/merge_results_vsearch_blast.py" \
-                if config["clustering"]== "vsearch" and config["dataset"]["nanopore"] \
-                else "../scripts/utilities/merge_results.py"
-
-
-	# DATABASE: ROD
-	elif config["blast"]["database"] == "rod":
-
-		# Assign ROD taxonomic lineages to the BLAST hits using the lineage
-		# table (tax_lineage.h5). The SILVA taxonomy script is reused here,
-		# since both databases share the same lineage format.
-		rule ROD_taxonomy:
-			input:
-				blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-				lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
-			output:
-				temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
-			params:
-				drop_tax_classes=str(config["blast"]["drop_tax_classes"])
-			log:
-                os.path.join(config["general"]["output_dir"],"logfiles/blast/ROD_taxonomy.log")
-			conda:
-				"../envs/classification/blast.yaml"
-			script:
-				"../scripts/classification/silva_taxonomy.py"
-		
         # Combine annotated BLAST results with the selected abundance table
-		# (SWARM, VSEARCH, or filtered input as selected below).
-		# Write full, taxonomy-filtered, abundance, and metadata tables.
-		# Taxonomy filtering is applied in the merge script.
-		rule merge_results:
-			input:
-				merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
+        # (SWARM, VSEARCH, or filtered input as selected below).
+        # Write full, taxonomy-filtered, abundance, and metadata tables.
+        # Taxonomy filtering is applied in the merge script.
+        rule merge_results:
+            input:
+                merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
                 if config["clustering"] == "vsearch" and config["dataset"]["nanopore"] \
                 else os.path.join(config["general"]["output_dir"],"clustering/swarm_table.csv") \
                 if config["general"]["seq_rep"] == "OTU" and not config["dataset"]["nanopore"] and config["clustering"] == "swarm" \
                 else os.path.join(config["general"]["output_dir"],"filtering/filtered_table.csv"),
-				blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
-			output:
-				complete=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/full_table.csv"),
-				filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/filtered_full_table.csv"),
-				otus=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/OTU_table.csv"),
-				metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/metadata_table.csv"),
-			params:
-				seq_rep=str(config["general"]["seq_rep"]),
-			log:
+                blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
+            output:
+                complete=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/full_table.csv"),
+                filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/filtered_full_table.csv"),
+                otus=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/OTU_table.csv"),
+                metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_eukaryome/metadata_table.csv"),
+            params:
+                seq_rep=str(config["general"]["seq_rep"]),
+            log:
                 os.path.join(config["general"]["output_dir"],"logfiles/blast/merge_results.log")
-			conda:
-				"../envs/utilities/merge_results.yaml"
-			script:
-				"../scripts/utilities/merge_results_vsearch_blast.py" \
-                if config["clustering"]== "vsearch" and config["dataset"]["nanopore"] \
-                else "../scripts/utilities/merge_results.py"
+            conda:
+                "../envs/utilities/merge_results.yaml"
+            script:
+                "../scripts/utilities/merge_blast_output.py"
+
+
+    # DATABASE: ROD
+    elif config["blast"]["database"] == "rod":
+
+        # Assign ROD taxonomic lineages to the BLAST hits using the lineage
+        # table (tax_lineage.h5). The SILVA taxonomy script is reused here,
+        # since both databases share the same lineage format.
+        rule ROD_taxonomy:
+            input:
+                blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
+                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            output:
+                temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
+            params:
+                drop_tax_classes=str(config["blast"]["drop_tax_classes"])
+            log:
+                os.path.join(config["general"]["output_dir"],"logfiles/blast/ROD_taxonomy.log")
+            conda:
+                "../envs/classification/blast.yaml"
+            script:
+                "../scripts/classification/silva_taxonomy.py"
+        
+        # Combine annotated BLAST results with the selected abundance table
+        # (SWARM, VSEARCH, or filtered input as selected below).
+        # Write full, taxonomy-filtered, abundance, and metadata tables.
+        # Taxonomy filtering is applied in the merge script.
+        rule merge_results:
+            input:
+                merged=os.path.join(config["general"]["output_dir"],"clustering/vsearch_table.csv") \
+                if config["clustering"] == "vsearch" and config["dataset"]["nanopore"] \
+                else os.path.join(config["general"]["output_dir"],"clustering/swarm_table.csv") \
+                if config["general"]["seq_rep"] == "OTU" and not config["dataset"]["nanopore"] and config["clustering"] == "swarm" \
+                else os.path.join(config["general"]["output_dir"],"filtering/filtered_table.csv"),
+                blast_result=os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")
+            output:
+                complete=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/full_table.csv"),
+                filtered=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/filtered_full_table.csv"),
+                otus=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/OTU_table.csv"),
+                metadata=os.path.join(config["general"]["output_dir"],"finalData/blast_rod/metadata_table.csv"),
+            params:
+                seq_rep=str(config["general"]["seq_rep"]),
+            log:
+                os.path.join(config["general"]["output_dir"],"logfiles/blast/merge_results.log")
+            conda:
+                "../envs/utilities/merge_results.yaml"
+            script:
+                "../scripts/utilities/merge_blast_output.py"

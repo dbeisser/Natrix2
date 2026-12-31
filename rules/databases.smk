@@ -13,13 +13,13 @@ if config["classify"]["database"] == "pr2":
             os.path.join(config["general"]["output_dir"], "logfiles/databases/download_pr2.log")
         shell:
             """
-                # Logging: stdout and stderr of each command are written to the log file and terminal;
-                # the first command creates the log (tee), all following commands append (tee -a).
+                # Logging: stdout and stderr of download commands are written only to the log file;
+                # the first command creates the log (>), all following commands append (>> or tee -a).
                 # For pigz/gunzip/cat the data still go to the output file, only messages are logged.
                 # Download compressed PR2 reference sequences into the working directory.
-                wget -P ./ --progress=bar https://github.com/pr2database/pr2database/releases/download/v{params.db_version}/pr2_version_{params.db_version}_SSU_mothur.fasta.gz 2>&1 | tee {log:q};
+                wget -P ./ --progress=bar https://github.com/pr2database/pr2database/releases/download/v{params.db_version}/pr2_version_{params.db_version}_SSU_mothur.fasta.gz > {log:q} 2>&1;
                 # Download the matching compressed PR2 taxonomy file.
-                wget -P ./ --progress=bar https://github.com/pr2database/pr2database/releases/download/v{params.db_version}/pr2_version_{params.db_version}_SSU_mothur.tax.gz 2>&1 | tee -a {log:q};
+                wget -P ./ --progress=bar https://github.com/pr2database/pr2database/releases/download/v{params.db_version}/pr2_version_{params.db_version}_SSU_mothur.tax.gz >> {log:q} 2>&1;
                 # Decompress the FASTA into the database directory.
                 pigz -dc ./pr2_version_{params.db_version}_SSU_mothur.fasta.gz 2>&1 > database/pr2db.{params.db_version}.fasta | tee -a {log:q};
                 # Decompress the taxonomy file into the database directory.
@@ -38,11 +38,11 @@ elif config["classify"]["database"] == "unite":
             os.path.join(config["general"]["output_dir"], "logfiles/databases/download_unite.log")
         shell:
             """
-                # Logging: stdout and stderr of each command are written to the log file and terminal;
-                # the first command creates the log (tee), all following commands append (tee -a).
+                # Logging: stdout and stderr of download commands are written only to the log file;
+                # the first command creates the log (>), all following commands append (>> or tee -a).
                 # For pigz/gunzip/cat the data still go to the output file, only messages are logged.
                 # Download the UNITE mothur release archive.
-                wget -P ./ --progress=bar  -O sh_mothur_release_2024-04-04.tgz --progress=bar https://s3.hpc.ut.ee/plutof-public/original/10220f9f-17c8-4a2f-aada-1f852f50c0f7.tgz 2>&1 | tee {log:q};
+                wget -P ./ --progress=bar  -O sh_mothur_release_2024-04-04.tgz --progress=bar https://s3.hpc.ut.ee/plutof-public/original/10220f9f-17c8-4a2f-aada-1f852f50c0f7.tgz > {log:q} 2>&1;
                 # Create the directory used to unpack the release.
                 mkdir -p sh_mothur_release_2024-04-04 2>&1 | tee -a {log:q};
                 # Extract the archive into that directory.
@@ -74,15 +74,15 @@ elif config["classify"]["database"] == "silva":
                 os.path.join(config["general"]["output_dir"], "logfiles/databases/download_silva.log")
             shell:
                 """
-                # Logging: stdout and stderr of each command are written to the log file and terminal;
-                # the first command creates the log (tee), all following commands append (tee -a).
+                # Logging: stdout and stderr of download commands are written only to the log file;
+                # the first command creates the log (>), all following commands append (>> or tee -a).
                 # For pigz/gunzip/cat the data still go to the output file, only messages are logged.
                 # Download the compressed SILVA reference FASTA.
-                wget -P ./ --progress=bar -O database/silva_{params.db_version}.fasta.gz https://www.arb-silva.de/fileadmin/silva_databases/release_{params.db_version}/Exports/SILVA_{params.db_version}_SSURef_tax_silva.fasta.gz 2>&1 | tee {log:q};
+                wget -P ./ --progress=bar -O database/silva_{params.db_version}.fasta.gz https://www.arb-silva.de/fileadmin/silva_databases/release_{params.db_version}/Exports/SILVA_{params.db_version}_SSURef_tax_silva.fasta.gz > {log:q} 2>&1;
                 # Decompress the reference sequences into the expected FASTA.
                 pigz -dc database/silva_{params.db_version}.fasta.gz 2>&1 > database/silva_db.{params.db_version}.fasta | tee -a {log:q};
                 # Download the SILVA taxonomy mapping archive.
-                wget -P ./ --progress=bar -O database/silva_{params.db_version}.tax.gz https://www.arb-silva.de/fileadmin/silva_databases/release_{params.db_version}/Exports/taxonomy/taxmap_slv_ssu_ref_{params.db_version}.txt.gz 2>&1 | tee -a {log:q}
+                wget -P ./ --progress=bar -O database/silva_{params.db_version}.tax.gz https://www.arb-silva.de/fileadmin/silva_databases/release_{params.db_version}/Exports/taxonomy/taxmap_slv_ssu_ref_{params.db_version}.txt.gz >> {log:q} 2>&1
                 # Decompress the taxonomy mapping into an intermediate file.
                 pigz -dc database/silva_{params.db_version}.tax.gz 2>&1 > database/silva_db.{params.db_version}.tax.temp | tee -a {log:q};
                 """
@@ -112,11 +112,11 @@ elif config["classify"]["database"] == "rod":
             os.path.join(config["general"]["output_dir"], "logfiles/databases/download_ROD.log")
         shell:
             """
-                # Logging: stdout and stderr of each command are written to the log file and terminal;
-                # the first command creates the log (tee), all following commands append (tee -a).
+                # Logging: stdout and stderr of download commands are written only to the log file;
+                # the first command creates the log (>), all following commands append (>> or tee -a).
                 # For pigz/gunzip/cat the data still go to the output file, only messages are logged.
                 # Download the compressed ROD release archive.
-                wget -P ./ --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip 2>&1 | tee {log:q};
+                wget -P ./ --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip > {log:q} 2>&1;
                 # Extract the release into the database directory.
                 unzip -o ./v{params.db_version}-goldenrod.zip -d ./database/ 2>&1 | tee -a {log:q};
                 # Decompress the ROD reference sequences into the expected FASTA.
@@ -154,11 +154,11 @@ elif config["classify"]["database"] == "eukaryome":
             os.path.join(config["general"]["output_dir"], "logfiles/databases/download_eukaryome.log")
         shell:
             """
-                # Logging: stdout and stderr of each command are written to the log file and terminal;
-                # the first command creates the log (tee), all following commands append (tee -a).
+                # Logging: stdout and stderr of download commands are written only to the log file;
+                # the first command creates the log (>), all following commands append (>> or tee -a).
                 # For pigz/gunzip/cat the data still go to the output file, only messages are logged.
                 # Download the selected Eukaryome mothur archive.
-                wget -P ./database/ --progress=bar https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip 2>&1 | tee {log:q}
+                wget -P ./database/ --progress=bar https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip > {log:q} 2>&1
                 # Extract the ZIP archive into the database directory.
                 python3 -m zipfile -e database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip database/ 2>&1 | tee -a {log:q}
                 # Copy the extracted FASTA to the configured output filename.

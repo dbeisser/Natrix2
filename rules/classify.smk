@@ -242,7 +242,7 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         log:
             os.path.join(config["general"]["output_dir"], "logfiles/classify/merge_output/{database}.log")
         script:
-            "../scripts/utilities/merge_results2.py"
+            "../scripts/utilities/merge_mothur_output.py"
 
 
 
@@ -490,4 +490,4 @@ elif config['dataset']['nanopore']:
         log:
             os.path.join(config["general"]["output_dir"], "logfiles/classify/merge_output/{database}.log")
         script:
-            "../scripts/utilities/merge_results2.py"
+            "../scripts/utilities/merge_mothur_output.py"
