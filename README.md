@@ -205,26 +205,28 @@ conda env remove -n natrix2        # Remove the Natrix2 environment
 
 # Sequence Count
 
-Before starting the workflow, it is recommended to verify the number of sequences in your input data. All provided sequence files (`*.fastq`, `*.fastq.gz`) should contain a sufficient number of sequences to ensure proper workflow execution. Empirical observations indicate that issues can occur when the sequence count falls below 150 sequences per input file. Checking the input data beforehand can therefore help identify potentially problematic samples and prevent unnecessary workflow failures. For this purpose, Natrix2 provides the `nseqc` tool (nucleotide sequence counter) to analyze the sequence count of each input file before starting the workflow.
-
-- **Important:** A minimum threshold of `150` sequences per input file is recommended.  
-  After validating your input data, the workflow can be started as usual.
-
-The tool compares the specified threshold with the sequence count of each input file. If the sequence count falls below the defined threshold, a warning is displayed. Affected files should be removed from the input directory before starting the workflow to ensure proper execution.
+Use `nseqc` to count reads in `*.fastq` and `*.fastq.gz` files before running
+Natrix2. The tool flags files below the threshold you choose. The example uses
+150 reads per file as a starting point for review. Review flagged files in
+the context of your assay, negative controls, and paired-end samples before
+deciding whether to exclude a sample.
 
 ![nseqc Tool](documentation/images/updated/nseqc.png)
 **Figure 4:** Schematic overview of the nseqc tool, illustrating the sequence count check used to identify input files below the specified threshold before performing a full analysis of user-provided amplicon sequencing data.
 
 ## Using the nseqc Tool
 
-Navigate to the Natrix2 main directory and run the following command:
+Activate the Natrix2 Conda environment, which includes SeqKit, and run the
+command from the repository root:
 
 ```shell
 # Check sequence counts in FASTQ files
-python3 libnatrix2/nseqc_tool.py <folder_path> <threshold>
+python3 natrix_tools/nseqc_count.py <folder_path> <threshold>
+```
 
+```shell
 # Example: 16S Prokaryote test data (A071SE)
-python3 libnatrix2/nseqc_tool.py input_data/illumina/16S_Prok_Samples/A071SE 150
+python3 natrix_tools/nseqc_count.py input_data/illumina/16S_Prok_Samples/A071SE 150
 ```
 
 ---
@@ -263,7 +265,7 @@ S2016BY_A_R2.fastq.gz  # S2016BY, A, R2
 
 In addition to the FASTQ files generated during sequencing, Natrix2 requires a [primertable](#primertable) containing the sample names and, if applicable, the length of poly-N tails, primer sequences, and barcodes for each sample and read direction. Except for the sample names, all other information may be omitted if the data has already been preprocessed or does not contain the corresponding subsequences. Natrix2 also requires a YAML [configuration](#configuration) file that defines the parameters used by the pipeline.
 
-The primertable, configuration file, and FASTQ folder must be located in the root directory of the pipeline and share the same project name (`project.csv`, `project.yaml`, and the corresponding `project` folder). This naming scheme ensures that all required files are correctly assigned to the respective project during workflow execution. The `filename` entry in the configuration file must also match the project name to ensure that Natrix2 can correctly identify and process the input data.
+Set `general.filename` to the FASTQ directory and `general.primertable` to the primer CSV. The supplied presets use paths relative to the Natrix2 repository root. The FASTQ directory, primer table, and configuration file can have different names.
 
 ## Running Natrix2 using `pipeline.sh`
 
@@ -419,7 +421,7 @@ docker run -it --label natrix2_container \
   dbeisser/natrix2:latest bash
 ```
 
-The Docker container uses three main directories. The `input` directory contains the sample data, configuration file, and primer table. The `output` directory stores the workflow results and makes them accessible outside the container. The `database` directory stores reference databases such as SILVA or NCBI and is only required when BLAST is used for taxonomic assignment.
+The Docker container uses three main directories. The `input` directory contains the sample data, configuration file, and primer table. The `output` directory stores the workflow results and makes them accessible outside the container. The `database` directory stores reference files for Mothur and BLAST.
 
 ### Run Natrix2 in a Configured Docker Container
 
@@ -443,7 +445,7 @@ Alternatively, Natrix2 can be started using Docker Compose from the root directo
 
 ```shell
 # Check Docker Compose installation
-docker-compose --version
+docker compose version
 ```
 
 All container-related directories are located under `/srv/docker/`.
@@ -598,16 +600,22 @@ After the workflow has finished, all generated results are stored in the specifi
 | clustering/ | OTU or ASV files | SWARM, VSEARCH, or DADA2 results. |
 | mothur/ | Taxonomy files | Taxonomy assigned with MOTHUR. |
 | blast/ | BLAST taxonomy files | Taxonomy assigned with BLAST. |
-| finalData/ | full_table.csv | Abundance and taxonomy results. |
-|  | OTU_table.csv | Final abundance table. |
-|  | metadata_table.csv | Metadata for the abundance table. |
-|  | full_table_mumu.csv | MUMU abundance and taxonomy results. |
-|  | OTU_table_mumu.csv | Final MUMU abundance table. |
+| finalData/ | full_table.csv | Abundances and annotations for all OTUs or ASVs. |
+|  | OTU_table.csv | Sample abundances. |
+|  | metadata_table.csv | Sequence metadata and taxonomy. |
+|  | filtered_full_table.csv | BLAST results with a taxonomic assignment. |
+| mumu/ | full_table_mumu.csv | Curated abundances and annotations. |
+|  | OTU_table_mumu.csv | Curated sample abundances. |
+|  | metadata_table_mumu.csv | Metadata for retained OTUs. |
+|  | non_retained_otus_mumu.csv | OTUs absent from the curated table. |
 | quality_filtering/ | Filtered FASTQ files | Quality-filtered Nanopore reads. |
 | pychopper/ | Processed reads and reports | Reads processed with Pychopper. |
 | read_correction/ | Corrected reads and mappings | Corrected Nanopore sequences. |
 
 **Table 1:** Natrix2 output files and directories.
+
+MUMU tables are written under the classifier results, for example
+`finalData/blast_rod/mumu/`.
 
 ---
 
@@ -945,21 +953,11 @@ clustering method to be selected through the Natrix2 configuration.
 
 ## Sequence Comparison and Taxonomic Assignment
 
-Assigning taxonomic information to OTUs or ASVs is an important step in the
-analysis of environmental amplicon data because taxonomic identities help
-characterize the organisms represented in the sampled environment. To identify
-sequences similar to each OTU or ASV representative, BLAST (Basic Local
-Alignment Search Tool; Altschul et al. 1990) is used to search against the SILVA
-reference database (Pruesse et al. 2007).
-
-### SILVA – Reference Database
-
-The SILVA database contains curated and aligned rRNA sequence data generated
-through a multi-step curation process. While it provides extensive coverage of
-prokaryotic rRNA sequences, its representation of microbial eukaryotes is more
-limited. If the database is not available locally, the required files are
-automatically downloaded and the database is built using the `make_silva_db`
-rule. Sequence comparison is subsequently performed using BLASTn.
+Mothur assigns taxonomy using PR2, Eukaryome, ROD, SILVA, or UNITE. BLAST
+searches a configured NCBI, SILVA, Eukaryome, or ROD reference database.
+Select a database for your marker using `classify.database` for Mothur
+or `blast.database` for BLAST. SILVA database preparation for BLAST uses
+the release specified in `database_version.silva`.
 
 The tab-separated output of the BLAST rule contains the following information
 for each representative sequence, provided that the BLASTn results meet the
@@ -978,27 +976,27 @@ criteria specified in the [configuration](#configuration) file:
 | 9. | send | End of the alignment in the target sequence |
 | 10. | gaps | Number of gaps |
 | 11. | evalue | E-value |
-| 12. | stitle | Title (taxonomy) of the target sequence |
+| 12. | staxid | Subject taxonomy ID (NCBI) |
+| 13. | sseqid | Subject sequence ID |
 
-**Table 2:** BLAST output column descriptions.
+**Table 2:** BLAST output. Taxonomy lookup uses `staxid` for NCBI and `sseqid` for SILVA, ROD, and Eukaryome.
 
 ## Merging of Results
 
-The outputs generated by the `write_fasta`, `swarm`, and `blast` rules are
-merged into a single comma-separated table using the `merge_results` rule. For
-each representative sequence, the resulting table contains the sequence
-identifier, nucleotide sequence, abundance in each sample, and total abundance
-across all samples. If a BLAST hit is available, the corresponding annotation
-fields listed in Table 2 are additionally included in the final table.
+The workflow merges the sample abundance table and representative sequences
+with the selected classifier's annotations. The full result table retains OTUs
+or ASVs without a taxonomic assignment. In OTU mode with MUMU enabled, the
+workflow also writes curated abundances and their annotations to the classifier's
+`mumu/` subdirectory. See [Output Files](#output-files) for filenames and paths.
 
 ---
 
 # Primertable
 
 The primertable contains the primer, barcode, and poly-N information required
-for sequence processing within Natrix2. It must be provided as a CSV file named
-`primer.csv`, with each row representing a sample and the corresponding forward
-and reverse sequence information. Empty fields can be used when no barcode or
+for sequence processing within Natrix2. Provide it as a CSV file and set its
+path in `general.primertable`. Each row represents a sample and its forward
+and reverse sequence information. Leave fields empty when no barcode or
 poly-N sequence is present. The sequence information is used to identify
 regions required during read processing. Examples from the Natrix2 test datasets
 with and without the split-sample approach are shown below.
@@ -1030,49 +1028,56 @@ Example from the Natrix2 test dataset `16S_Cyprus_Nanopore.csv`.
 
 # Configuration
 
-The Natrix2 workflow is configured using a YAML file that defines the input
-data, computational resources, processing options, filtering parameters, and
-taxonomic classification settings. The required parameter values depend on the
-sequencing platform and selected analysis strategy. The configuration therefore
-allows the workflow to be adapted to different sequencing datasets and analysis
-requirements.
+For a new Illumina run, copy the [Illumina test configuration](config_presets/illumina_testrun.yaml)
+and edit the copy. Start by setting the FASTQ directory, primer table, and
+output directory. Then check the sequencing platform and read layout, choose
+OTUs or ASVs, and select a classifier and reference database suited to your
+marker. The tables below cover the settings most useful when setting up a run.
+The example YAML contains the full parameter list, example values, and comments
+on filtering, classifier thresholds, and MUMU tuning.
 
-The table below provides only a **selection of important configuration parameters**
-and does not represent the complete Natrix2 configuration. It is intended as a
-quick reference for parameters that are particularly relevant when setting up
-an analysis. All available parameters, supported values, recommendations, and
-usage examples are documented directly in the configuration file. The complete
-[Illumina test-run configuration](config_presets/illumina_testrun.yaml) can be
-used as a reference when preparing a configuration for a new analysis.
+## Inputs and resources
 
-| Option | Example (illumina_testrun.yaml) | Description |
-|--------|---------------------------------|-------------|
-| filename | input_data/illumina/16S_Prok_Samples/A071SE | Input data directory. |
-| output_dir | results_illumina_testrun | Output directory. |
-| backup_config | FALSE | Backup config file. |
-| primertable | primer_table/A071SE_16S_Illumina.csv | Primer table. |
-| cores | 20 | Available CPU cores. |
-| memory | 10000 | Available memory in MB. |
-| multiqc | TRUE | FastQC and MultiQC analysis. |
-| seq_rep | OTU | Sequence representation. |
-| nanopore | FALSE | Sequencing data type. |
-| filter_method | split_sample | Sequence filtering method. |
-| paired_End | TRUE | Paired-end sequencing data. |
-| clustering | swarm | OTU clustering method. |
-| vsearch_id | 0.97 | VSEARCH identity threshold. |
-| mumu | TRUE | MUMU filtering. |
-| mothur | TRUE | MOTHUR classification. |
-| database | pr2 | MOTHUR reference database. |
-| blast | FALSE | BLAST classification. |
-| ident | 90.0 | Minimum BLAST identity. |
-| evalue | 1e-20 | Maximum accepted E-value. |
+| Option | Description |
+| --- | --- |
+| `general.filename` | Input FASTQ directory |
+| `general.primertable` | Path to the primer CSV |
+| `general.output_dir` | Results directory for this run |
+| `general.cores` | CPU cores available to Snakemake |
+| `general.memory` | Available memory in MB |
 
-**Table 5:** Selected Natrix2 configuration parameters.
+**Table 5:** Input paths and computing resources.
 
-**Supported reference databases:** Natrix2 currently supports PR2, Eukaryome,
-ROD, SILVA, and UNITE as reference databases for taxonomic classification of
-amplicon sequences. Additionally, NCBI databases are supported for taxonomic
-assignment when using BLAST.
+## Sequencing and clustering
+
+| Option | Description |
+| --- | --- |
+| `dataset.nanopore` | `true` for Nanopore, `false` for Illumina |
+| `merge.paired_End` | Set to `true` for paired-end reads |
+| `general.seq_rep` | Choose `OTU` or `ASV` |
+| `clustering` | Select Swarm or VSEARCH for OTUs |
+| `vsearch_id` | Clustering identity in VSEARCH (0–1) |
+| `postcluster.mumu` | Enable MUMU curation in OTU mode |
+
+**Table 6:** Sequencing, clustering, and MUMU options.
+
+## Taxonomic assignment
+
+Choose either Mothur or BLAST to assign taxonomy to your OTUs or ASVs. Enable
+the selected classifier and choose a reference database suited to your marker.
+For Mothur, set `classify.database`. For BLAST, set `blast.database` to select
+the reference and `blast.db_path` to locate the database on disk. Update both
+settings when switching BLAST databases.
+
+| Option | Description |
+| --- | --- |
+| `classify.mothur` | Enable Mothur classification |
+| `classify.database` | Select the Mothur reference database |
+| `blast.blast` | Enable BLAST classification |
+| `blast.database` | Select the BLAST reference database |
+| `blast.db_path` | NCBI directory or local BLAST index prefix |
+
+**Table 7:** Taxonomic classification and reference database options.
 
 ---
 
@@ -1131,14 +1136,16 @@ https://doi.org/10.1186/s12859-020-03852-4
 - Li, Heng (2018). “Minimap2: pairwise alignment for nucleotide sequences”. *Bioinformatics*, 34(18), pp. 3094–3100. https://doi.org/10.1093/bioinformatics/bty191
 - Vaser, Robert et al. (2017). “Fast and accurate de novo genome assembly from long uncorrected reads”. *Genome Research*, 27(5), pp. 737–746. https://doi.org/10.1101/gr.214270.116
 - Oxford Nanopore Technologies. *Medaka: Neural-network consensus polishing for Oxford Nanopore sequencing data.* https://github.com/nanoporetech/medaka
-- Edgar, Robert (2016). “UCHIME2: improved chimera prediction for amplicon sequencing”. *bioRxiv*. https://doi.org/10.1101/074252
+- Edgar, Robert (2016). “UCHIME2: improved chimera prediction for amplicon sequencing”. *bioRxiv*.   
+https://doi.org/10.1101/074252
 - Rognes, Torbjørn et al. (2016). “VSEARCH: a versatile open source tool for metagenomics”. *PeerJ Preprints*. https://doi.org/10.7287/peerj.preprints.2409v1
 - Mahé, Frédéric et al. (2015). “Swarm v2: highly-scalable and high-resolution amplicon clustering”. *PeerJ*, 3. https://doi.org/10.7717/peerj.1420
 
 ## Filtering
 
 - Lange, Anja et al. (2015). “AmpliconDuo: A Split-Sample Filtering Protocol for High-Throughput Amplicon Sequencing of Microbial Communities”. *PLOS ONE*, 10(11). https://doi.org/10.1371/journal.pone.0141590
-- Mahé, Frédéric. *MUMU: C++ implementation of LULU for post-clustering curation of metabarcoding data.* https://github.com/frederic-mahe/mumu
+- Mahé, Frédéric. *MUMU: C++ implementation of LULU for post-clustering curation of metabarcoding data.*  
+https://github.com/frederic-mahe/mumu
 
 ## Classification
 
@@ -1148,8 +1155,7 @@ https://doi.org/10.1186/s12859-020-03852-4
 - Pruesse, E. et al. (2007). “SILVA: a comprehensive online resource for quality checked and aligned ribosomal RNA sequence data compatible with ARB”. *Nucleic Acids Research*, 35(21), pp. 7188–7196. https://doi.org/10.1093/nar/gkm864
 - Abarenkov, K. et al. (2023). “The UNITE database for molecular identification and taxonomic communication of fungi and other eukaryotes: sequences, taxa and classifications reconsidered”. *Nucleic Acids Research*. https://doi.org/10.1093/nar/gkad1039
 - Tedersoo, Leho et al. (2024). “EUKARYOME: the rRNA gene reference database for identification of all eukaryotes”. *Database*, 2024, baae043. https://doi.org/10.1093/database/baae043
-- Krabberød, Anders K. et al. (2025). “The Ribosomal Operon Database: A Full-Length rDNA Operon Database Derived From Genome Assemblies”. *Molecular Ecology Resources*, 25, e14031.  
-https://doi.org/10.1111/1755-0998.14031
+- Krabberød, Anders K. et al. (2025). “The Ribosomal Operon Database: A Full-Length rDNA Operon Database Derived From Genome Assemblies”. *Molecular Ecology Resources*, 25, e14031. https://doi.org/10.1111/1755-0998.14031
 - Sayers, Eric W. et al. (2025). “Database resources of the National Center for Biotechnology Information in 2025”. *Nucleic Acids Research*, 53(D1), pp. D20–D29. https://doi.org/10.1093/nar/gkae979
 
 ---

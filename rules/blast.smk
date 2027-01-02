@@ -7,6 +7,12 @@ import os
 # Subsequent rules annotate hits with lineage information and merge
 # annotations with an abundance table for downstream analysis.
 
+blast_database = config["blast"]["database"]
+blast_db_path = config["blast"]["db_path"]
+if blast_database in ("rod", "eukaryome") and blast_db_path == f"database/{blast_database}":
+    blast_db_path = f"database/{blast_database}/{blast_database}"
+
+
 # [Database setup: SILVA]
 if config["blast"]["database"] == "silva":
 
@@ -16,10 +22,10 @@ if config["blast"]["database"] == "silva":
     # with BLAST database format version 5.
     rule make_silva_db:
         output:
-            expand(config["blast"]["db_path"] + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
-            config["blast"]["db_path"] + ".fasta"
+            expand(blast_db_path + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
+            blast_db_path + ".fasta"
         params:
-            db_path=config["blast"]["db_path"],
+            db_path=blast_db_path,
             db_version=config["database_version"]["silva"]
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/make_silva_db.log")
@@ -45,9 +51,9 @@ if config["blast"]["database"] == "silva":
     # which is later used to translate BLAST hits into full taxonomic ranks.
     rule create_silva_taxonomy:
         input: 
-            config["blast"]["db_path"] + ".fasta"
+            blast_db_path + ".fasta"
         output: 
-            os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/create_silva_taxonomy.log")
         conda:
@@ -65,9 +71,9 @@ elif config["blast"]["database"] == "ncbi":
     # (.downloaded.ok), which is the declared rule output.
     rule make_ncbi_db:
         output:
-            marker=config["blast"]["db_path"] + config["blast"]["db_type"] + ".downloaded.ok"
+            marker=blast_db_path + config["blast"]["db_type"] + ".downloaded.ok"
         params:
-            db_dir=config["blast"]["db_path"],
+            db_dir=blast_db_path,
             db_type=config["blast"]["db_type"]
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/make_ncbi_db.log")
@@ -91,9 +97,9 @@ elif config["blast"]["database"] == "ncbi":
     # fullnamelineage.dmp, which links NCBI taxonomy IDs to full lineages.
     rule download_taxonomy:
         output:
-            os.path.join(config["blast"]["db_path"], "fullnamelineage.dmp")
+            os.path.join(blast_db_path, "fullnamelineage.dmp")
         params:
-            db_path=config["blast"]["db_path"]
+            db_path=blast_db_path
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/download_taxonomy.log")
         conda:
@@ -111,9 +117,9 @@ elif config["blast"]["database"] == "ncbi":
     # table (tax_lineage.h5) for fast mapping of BLAST taxonomy IDs to lineages.
     rule create_blast_taxonomy:
         input:
-            os.path.join(config["blast"]["db_path"], "fullnamelineage.dmp")
+            os.path.join(blast_db_path, "fullnamelineage.dmp")
         output:
-            os.path.join(config["blast"]["db_path"], "tax_lineage.h5")
+            os.path.join(blast_db_path, "tax_lineage.h5")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/create_blast_taxonomy.log")
         conda:
@@ -130,10 +136,10 @@ elif config["blast"]["database"] == "rod":
     # indexed with makeblastdb, and temporary download files are removed.
     rule make_ROD_db:
         output:
-            expand(config["blast"]["db_path"] + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
-            config["blast"]["db_path"] + ".fasta"
+            expand(blast_db_path + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
+            blast_db_path + ".fasta"
         params:
-            db_path=config["blast"]["db_path"],
+            db_path=blast_db_path,
             db_version=config["database_version"]["rod"],
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/make_ROD_db.log")
@@ -141,30 +147,33 @@ elif config["blast"]["database"] == "rod":
             "../envs/classification/blast.yaml"
         shell:
             """
+                db_dir=$(dirname {params.db_path:q})
+                mkdir -p "$db_dir"
+                tmp_dir=$(mktemp -d "$db_dir/.download.XXXXXX")
+                trap 'rm -rf -- "$tmp_dir"' EXIT
+
                 # Download and extract ROD; write download messages only to the log file
-                wget -O database/v{params.db_version}-goldenrod.zip --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip > {log:q} 2>&1
-                unzip -o database/v{params.db_version}-goldenrod.zip -d database/ 2>&1 | tee -a {log:q}
+                wget -O "$tmp_dir/v{params.db_version}-goldenrod.zip" --progress=bar https://github.com/krabberod/ROD/archive/refs/tags/v{params.db_version}-goldenrod.zip > {log:q} 2>&1
+                unzip -o "$tmp_dir/v{params.db_version}-goldenrod.zip" -d "$tmp_dir" 2>&1 | tee -a {log:q}
 
                 # Decompress and clean FASTA headers (stderr to log, sequences to FASTA file)
-                gunzip -c database/ROD-{params.db_version}-goldenrod/ROD_v{params.db_version}_reference_sequences.fasta.gz 2>&1 > {params.db_path}.{params.db_version}_reference_sequences_lang.fasta | tee -a {log:q}
-                sed 's/|/ /g' {params.db_path}.{params.db_version}_reference_sequences_lang.fasta 2>&1 > {params.db_path}.{params.db_version}_reference_sequences.fasta | tee -a {log:q}
+                gunzip -c "$tmp_dir/ROD-{params.db_version}-goldenrod/ROD_v{params.db_version}_reference_sequences.fasta.gz" 2>&1 > "$tmp_dir/reference.fasta" | tee -a {log:q}
+                sed 's/|/ /g' "$tmp_dir/reference.fasta" 2>&1 > "$tmp_dir/reference_clean.fasta" | tee -a {log:q}
 
                 # Build BLAST database
-                makeblastdb -in {params.db_path}.{params.db_version}_reference_sequences.fasta -dbtype nucl -parse_seqids -out {params.db_path} -blastdb_version 5 2>&1 | tee -a {log:q}
+                makeblastdb -in "$tmp_dir/reference_clean.fasta" -dbtype nucl -parse_seqids -out {params.db_path:q} -blastdb_version 5 2>&1 | tee -a {log:q}
 
-                # Rename FASTA and remove temporary files
-                mv {params.db_path}.{params.db_version}_reference_sequences.fasta {params.db_path}.fasta 2>&1 | tee -a {log:q}
-                rm database/v{params.db_version}-goldenrod.zip 2>&1 | tee -a {log:q}
-                rm -r database/ROD-{params.db_version}-goldenrod 2>&1 | tee -a {log:q}
+                # Rename FASTA
+                mv "$tmp_dir/reference_clean.fasta" {params.db_path:q}.fasta 2>&1 | tee -a {log:q}
             """
 
     # Build a taxonomic lineage table from the ROD reference FASTA headers
     # and store it as an HDF5 file (tax_lineage.h5) for later BLAST annotation.
     rule create_ROD_taxonomy:
         input: 
-            config["blast"]["db_path"] + ".fasta"
+            blast_db_path + ".fasta"
         output: 
-            os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/create_ROD_taxonomy.log")
         conda:
@@ -181,11 +190,11 @@ elif config["blast"]["database"] == "eukaryome":
     # the FASTA is indexed with makeblastdb, and temporary files are removed.
     rule make_Eukaryome_db:
         output:
-            expand(config["blast"]["db_path"] + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
-            config["blast"]["db_path"] + ".fasta",
-            config["blast"]["db_path"] + ".tax"
+            expand(blast_db_path + "{file_extension}", file_extension=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"]),
+            blast_db_path + ".fasta",
+            blast_db_path + ".tax"
         params:
-            db_path=config["blast"]["db_path"],
+            db_path=blast_db_path,
             eukaryome_version=config["database_path"]["eukaryome_version"],
             db_version=config["database_version"]["eukaryome"],
         log:
@@ -194,31 +203,33 @@ elif config["blast"]["database"] == "eukaryome":
             "../envs/classification/blast.yaml"
         shell:
             """
+                db_dir=$(dirname {params.db_path:q})
+                mkdir -p "$db_dir"
+                tmp_dir=$(mktemp -d "$db_dir/.download.XXXXXX")
+                trap 'rm -rf -- "$tmp_dir"' EXIT
+
                 # Download and extract Eukaryome; write download messages only to the log file
-                wget -P ./database/ --progress=bar https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip > {log:q} 2>&1
-                python3 -m zipfile -e database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip database/ 2>&1 | tee -a {log:q}
+                wget --progress=bar -O "$tmp_dir/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip" https://sisu.ut.ee/wp-content/uploads/sites/643/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip > {log:q} 2>&1
+                python3 -m zipfile -e "$tmp_dir/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip" "$tmp_dir" 2>&1 | tee -a {log:q}
 
                 # Copy FASTA and taxonomy files (stderr to log, content to file)
-                cat database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.fasta 2>&1 > {params.db_path}.{params.db_version}.fasta | tee -a {log:q}
-                cat database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.tax 2>&1 > {params.db_path}.tax | tee -a {log:q}
+                cat "$tmp_dir/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.fasta" 2>&1 > "$tmp_dir/reference.fasta" | tee -a {log:q}
+                cat "$tmp_dir/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.tax" 2>&1 > {params.db_path:q}.tax | tee -a {log:q}
 
                 # Build BLAST database
-                makeblastdb -in {params.db_path}.{params.db_version}.fasta -dbtype nucl -parse_seqids -out {params.db_path} -blastdb_version 5 2>&1 | tee -a {log:q}
+                makeblastdb -in "$tmp_dir/reference.fasta" -dbtype nucl -parse_seqids -out {params.db_path:q} -blastdb_version 5 2>&1 | tee -a {log:q}
 
-                # Remove temporary files and rename FASTA
-                rm database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.zip 2>&1 | tee -a {log:q}
-                rm database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.fasta 2>&1 | tee -a {log:q}
-                rm database/mothur_EUK_{params.eukaryome_version}_v{params.db_version}.tax 2>&1 | tee -a {log:q}
-                mv {params.db_path}.{params.db_version}.fasta {params.db_path}.fasta 2>&1 | tee -a {log:q}
+                # Rename FASTA
+                mv "$tmp_dir/reference.fasta" {params.db_path:q}.fasta 2>&1 | tee -a {log:q}
             """
 
     # Build a taxonomic lineage table from the Eukaryome taxonomy file (.tax)
     # and store it as an HDF5 file (tax_lineage.h5) for later BLAST annotation.
     rule create_Eukaryome_taxonomy:
         input: 
-            config["blast"]["db_path"] + ".tax"
+            blast_db_path + ".tax"
         output: 
-            os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+            os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
         log:
             os.path.join(config["general"]["output_dir"],"logfiles/blast/create_Eukaryome_taxonomy.log")
         conda:
@@ -244,15 +255,15 @@ rule blast:
             else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
 
         # Database files: marker file for NCBI, index files for local databases
-        db_ready = (config["blast"]["db_path"] + config["blast"]["db_type"] + ".downloaded.ok" if config["blast"]["database"] == "ncbi"
-            else expand(config["blast"]["db_path"] + "{ext}", ext=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"])
+        db_ready = (blast_db_path + config["blast"]["db_type"] + ".downloaded.ok" if config["blast"]["database"] == "ncbi"
+            else expand(blast_db_path + "{ext}", ext=[".ndb", ".nhr", ".nin", ".nog", ".nos", ".not", ".nsq", ".ntf", ".nto"])
             if config["blast"]["database"] in ["silva", "rod", "eukaryome"] else [])
     output:
         os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv")
     params:
-        db_path = (config["blast"]["db_path"] + config["blast"]["db_type"]
+        db_path = (blast_db_path + config["blast"]["db_type"]
             if config["blast"]["database"] == "ncbi"
-            else config["blast"]["db_path"]),
+            else blast_db_path),
         max_target_seqs=str(config["blast"]["max_target_seqs"]) if config["blast"]["database"] == "ncbi" else "1",
         ident=str(config["blast"]["ident"]),
         evalue=str(config["blast"]["evalue"]),
@@ -298,7 +309,7 @@ if config['blast']['blast']:
         rule ncbi_taxonomy:
             input:
                 blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-                lineage = os.path.join(config["blast"]["db_path"], "tax_lineage.h5")
+                lineage = os.path.join(blast_db_path, "tax_lineage.h5")
             output:
                 tax_lineage = temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv")),
                 all_tax = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy_all.tsv")
@@ -348,7 +359,7 @@ if config['blast']['blast']:
         rule silva_taxonomy:
             input:
                 blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+                lineage = os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
             output:
                 temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
             params:
@@ -396,7 +407,7 @@ if config['blast']['blast']:
         rule Eukaryome_taxonomy:
             input:
                 blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+                lineage = os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
             output:
                 temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
             params:
@@ -444,7 +455,7 @@ if config['blast']['blast']:
         rule ROD_taxonomy:
             input:
                 blast_result = os.path.join(config["general"]["output_dir"],"blast/blast_taxonomy.tsv"),
-                lineage = os.path.join(os.path.dirname(config["blast"]["db_path"]), "tax_lineage.h5")
+                lineage = os.path.join(os.path.dirname(blast_db_path), "tax_lineage.h5")
             output:
                 temp(os.path.join(config["general"]["output_dir"],"blast/blast_taxonomic_lineage.tsv"))
             params:

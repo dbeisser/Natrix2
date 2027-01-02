@@ -15,13 +15,12 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         rule mothur_classify:
             input:
                 os.path.join(config["general"]["output_dir"],"clustering/representatives_mod.fasta") if config["general"]["seq_rep"] == "OTU" and config['clustering'] == "swarm" else ( os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta") if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta")),
-                expand("database/pr2db.{pr2_db_version}.fasta", pr2_db_version=config["database_version"]["pr2"])
+                reference=pr2_reference,
+                taxonomy=pr2_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"], "mothur/pr2/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/pr2/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['pr2_ref'],
-                taxonomy=config['database_path']['pr2_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -38,8 +37,8 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -56,13 +55,12 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         rule mothur_classify:
             input:
                 os.path.join(config["general"]["output_dir"],"clustering/representatives_mod.fasta") if config["general"]["seq_rep"] == "OTU" and config['clustering'] == "swarm" else ( os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta") if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta")),
-                "database/unite_v10.fasta"
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/unite/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/unite/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['unite_ref'],
-                taxonomy=config['database_path']['unite_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -79,8 +77,8 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -97,13 +95,12 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         rule mothur_classify:
             input:
                 os.path.join(config["general"]["output_dir"],"clustering/representatives_mod.fasta") if config["general"]["seq_rep"] == "OTU" and config['clustering'] == "swarm" else ( os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta") if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta")),
-                expand(["database/silva_db.{silva_db_version}.fasta", "database/silva_db.{silva_db_version}.tax"], silva_db_version=config["database_version"]["silva"])
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/silva/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/silva/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['silva_ref'],
-                taxonomy=config['database_path']['silva_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -120,8 +117,8 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -138,13 +135,12 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         rule mothur_classify:
             input:
                 os.path.join(config["general"]["output_dir"],"clustering/representatives_mod.fasta") if config["general"]["seq_rep"] == "OTU" or config['clustering'] == "swarm" else ( os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta") if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta")),
-                expand(["database/RODdb.{ROD_db_version}_reference_sequences.fasta", "database/RODdb.{ROD_db_version}_reference_sequences.tax"], ROD_db_version=config["database_version"]["rod"]),
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"], "mothur/rod/mothur_out.summary"),
                 os.path.join(config["general"]["output_dir"], "mothur/rod/mothur_out.taxonomy")
             params:
-                template=config['database_path']['rod_ref'],
-                taxonomy=config['database_path']['rod_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -161,8 +157,8 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -179,13 +175,12 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
         rule mothur_classify:
             input:
                 os.path.join(config["general"]["output_dir"],"clustering/representatives_mod.fasta") if config["general"]["seq_rep"] == "OTU" or config['clustering'] == "swarm" else ( os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta") if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta")),
-                expand(["database/EUK.{eukaryome_db_version}.fasta"], eukaryome_db_version=config["database_version"]["eukaryome"])
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/eukaryome/mothur_out.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/eukaryome/mothur_out.taxonomy")
             params:
-                template=config['database_path']['eukaryome_ref'],
-                taxonomy=config['database_path']['eukaryome_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -202,8 +197,8 @@ if not config['dataset']['nanopore'] and config['classify']['mothur']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -253,13 +248,12 @@ elif config['dataset']['nanopore']:
         rule mothur_classify:
             input:
                 expand(os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta")) if config['clustering'] == "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
-                expand("database/pr2db.{pr2_db_version}.fasta",pr2_db_version=config["database_version"]["pr2"])
+                reference=pr2_reference,
+                taxonomy=pr2_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/pr2/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/pr2/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['pr2_ref'],
-                taxonomy=config['database_path']['pr2_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -278,8 +272,8 @@ elif config['dataset']['nanopore']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -296,13 +290,12 @@ elif config['dataset']['nanopore']:
         rule mothur_classify:
             input:
                 expand(os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta")) if config['clustering'] == "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
-                "database/unite_v10.fasta"
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/unite/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/unite/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['unite_ref'],
-                taxonomy=config['database_path']['unite_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -321,8 +314,8 @@ elif config['dataset']['nanopore']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -339,14 +332,12 @@ elif config['dataset']['nanopore']:
         rule mothur_classify:
             input:
                 expand(os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta")) if config['clustering']== "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
-                expand(["database/silva_db.{silva_db_version}.fasta",
-                "database/silva_db.{silva_db_version}.tax"],silva_db_version=config["database_version"]["silva"])
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/silva/mothur_out_raw.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/silva/mothur_out_raw.taxonomy")
             params:
-                template=config['database_path']['silva_ref'],
-                taxonomy=config['database_path']['silva_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -365,8 +356,8 @@ elif config['dataset']['nanopore']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -383,13 +374,12 @@ elif config['dataset']['nanopore']:
         rule mothur_classify:
             input:
                 expand(os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta")) if config['clustering'] == "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
-                expand(["database/RODdb.{ROD_db_version}_reference_sequences.fasta", "database/RODdb.{ROD_db_version}_reference_sequences.tax"], ROD_db_version=config["database_version"]["rod"]),
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/rod/mothur_out.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/rod/mothur_out.taxonomy")
             params:
-                template=config['database_path']['rod_ref'],
-                taxonomy=config['database_path']['rod_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -407,8 +397,8 @@ elif config['dataset']['nanopore']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \
@@ -425,13 +415,12 @@ elif config['dataset']['nanopore']:
         rule mothur_classify:
             input:
                 expand(os.path.join(config["general"]["output_dir"],"clustering/vsearch_mod.fasta")) if config['clustering'] == "vsearch" else os.path.join(config["general"]["output_dir"],"filtering/filtered.fasta"),
-                expand(["database/EUK.{eukaryome_db_version}.fasta"], eukaryome_db_version=config["database_version"]["eukaryome"])
+                reference=mothur_reference,
+                taxonomy=mothur_taxonomy
             output:
                 os.path.join(config["general"]["output_dir"],"mothur/eukaryome/mothur_out.summary"),
                 os.path.join(config["general"]["output_dir"],"mothur/eukaryome/mothur_out.taxonomy")
             params:
-                template=config['database_path']['eukaryome_ref'],
-                taxonomy=config['database_path']['eukaryome_tax'],
                 search=config['classify']['search'],
                 method=config['classify']["method"],
                 cutoff=config['classify']['cutoff'],
@@ -450,8 +439,8 @@ elif config['dataset']['nanopore']:
                     mothur "#set.logfile(name={log}.mothur); \
                             classify.seqs(fasta={input[0]}, \
                             cutoff={params.cutoff}, \
-                            reference={params.template}, \
-                            taxonomy={params.taxonomy}, \
+                            reference={input.reference}, \
+                            taxonomy={input.taxonomy}, \
                             method={params.method}, \
                             processors={params.threads}, \
                             output=simple, \

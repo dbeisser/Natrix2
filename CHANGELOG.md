@@ -7,6 +7,23 @@ This document summarizes all notable changes to **Natrix2**, including updates, 
 
 ---
 
+### [2027-01-02]
+
+- Organize databases in subdirectories and update preset and Docker paths
+- Preserve legacy Mothur paths and stage downloads in `databases.smk`
+- Declare FASTA and taxonomy inputs in `classify.smk`
+- Separate ROD and Eukaryome indexes and lineage tables in `blast.smk`
+- Write header-only taxonomy tables for SILVA, ROD, and Eukaryome without hits
+- Move and rename the sequence counter to `natrix_tools/nseqc_count.py`
+- Refactor SeqKit read counting and clarify warnings and errors in `nseqc_count.py`
+- Move and rename the Docker builder to `docker_setup/build_image.sh`
+- Clarify launcher setup and execution in `pipeline.sh` comments
+- Update setup, taxonomy, and output documentation in `README.md`
+- Validate workflow execution using the provided test datasets
+- Update the Docker image with the latest changes
+
+---
+
 ### [2026-12-31]
 
 - Use the configured SILVA release for BLAST

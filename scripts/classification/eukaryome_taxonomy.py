@@ -4,6 +4,7 @@ import math
 
 columns = ["seqid","qlen","length","pident","mismatch","qstart","qend",
             "sstart","send","gaps","evalue","taxonomy", "dbseqid"]
+output_columns = columns[1:-1]
 
 logging.basicConfig(filename=str(snakemake.log),
             level=logging.DEBUG)
@@ -56,6 +57,12 @@ for i in querynames:
     blast_res = pd.concat([filtered_blast_res, tax_res], axis=1)
     
     mode = 'w' if header else 'a'
-    best_tax = blast_res[["qlen","length","pident","mismatch","qstart","qend", "sstart","send","gaps","evalue","taxonomy"]]
+    best_tax = blast_res[output_columns]
     best_tax.to_csv(snakemake.output[0], mode=mode, header=header, sep="\t", index=True, index_label="seqid")
     header = False
+
+if header:
+    logging.info("No BLAST hits remain for taxonomy annotation.")
+    pd.DataFrame(columns=output_columns).to_csv(
+        snakemake.output[0], sep="\t", index_label="seqid"
+    )

@@ -1,15 +1,28 @@
 #!/bin/bash
 
-# Build and upload the Natrix2 Docker image.
-# Only for the Natrix2 dev branch.
+# Build the Natrix2 Docker image and optionally publish it to Docker Hub.
+# From the repository root, run ./docker_setup/build_image.sh.
+# The script uses the parent of docker_setup/ as its working directory.
+# Docker reads the Dockerfile there and uses the repository root as the build
+# context, so paths such as docker_setup/env_build.yaml resolve during the build.
+#
+# The script requires Git, a running Docker daemon, the official Natrix2
+# repository as the origin remote, and the dev branch checked out.
+# It builds dbeisser/natrix2:latest or lets you reuse an existing local image.
+# Docker stores the image locally. If you confirm the upload, the script checks
+# the Docker login configuration and pushes the image to dbeisser/natrix2 on
+# Docker Hub.
 
+# Treat unset variables as errors.
 set -u
 
 IMAGE="dbeisser/natrix2:latest"
 REQUIRED_BRANCH="dev"
 REQUIRED_REMOTE="dbeisser/Natrix2"
 
-# Locate project root
+# Resolve paths from the script's location so the caller can start it from any
+# working directory. Running from the repository root gives Docker the full
+# build context and lets Git read the repository's settings.
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 project_root="$(dirname "$script_dir")"
 
@@ -18,14 +31,14 @@ cd "$project_root" || {
     exit 1
 }
 
-# Launcher
+# Show the image tag and branch before prompting for input.
 echo ""
 echo "Natrix2 Docker Builder"
 echo "Build and upload the Docker image"
 echo "Docker image: $IMAGE"
 echo "Required branch: $REQUIRED_BRANCH"
 
-# Check dependencies
+# Check that both command-line tools are available on PATH.
 for command in git docker; do
     if ! command -v "$command" >/dev/null 2>&1; then
         echo "ERROR: Required command '$command' is not installed."
@@ -33,7 +46,8 @@ for command in git docker; do
     fi
 done
 
-# Verify repository
+# Read the origin URL. A missing origin is handled by the same check as an
+# origin that points to a different repository.
 remote_url="$(git remote get-url origin 2>/dev/null || true)"
 
 if [[ "$remote_url" != *"$REQUIRED_REMOTE"* ]]; then
@@ -42,7 +56,8 @@ if [[ "$remote_url" != *"$REQUIRED_REMOTE"* ]]; then
     exit 1
 fi
 
-# Verify branch
+# Require a named branch and only allow builds from dev. A detached HEAD
+# returns an empty branch name.
 current_branch="$(git branch --show-current 2>/dev/null)"
 
 if [[ -z "$current_branch" ]]; then
@@ -57,19 +72,19 @@ if [[ "$current_branch" != "$REQUIRED_BRANCH" ]]; then
     exit 1
 fi
 
-# Check Dockerfile
+# The default Docker build expects this file in the build context root.
 if [[ ! -f "Dockerfile" ]]; then
     echo "ERROR: Dockerfile not found in the Natrix2 project root."
     exit 1
 fi
 
-# Check Docker
+# Verify that the Docker CLI can reach the daemon with the current permissions.
 if ! docker info >/dev/null 2>&1; then
     echo "ERROR: Docker is not running or cannot be accessed."
     exit 1
 fi
 
-# Read Docker Hub username
+# Collect the account name for Docker Hub login if the upload needs it later.
 echo ""
 echo "Docker Hub username:"
 read -r -p "> " docker_username
@@ -79,7 +94,8 @@ if [[ -z "$docker_username" ]]; then
     exit 1
 fi
 
-# Check for existing local image
+# If the tag already exists locally, let the user choose whether to rebuild it.
+# An empty answer keeps the existing image.
 SKIP_BUILD=false
 
 if docker image inspect "$IMAGE" >/dev/null 2>&1; then
@@ -101,7 +117,8 @@ if docker image inspect "$IMAGE" >/dev/null 2>&1; then
     esac
 fi
 
-# Build image if required
+# Use the repository root (.) as the build context. --pull asks Docker to check
+# for a newer base image before building under the configured tag.
 if [[ "$SKIP_BUILD" != true ]]; then
     echo ""
     echo "Building Docker image..."
@@ -116,7 +133,8 @@ if [[ "$SKIP_BUILD" != true ]]; then
     fi
 fi
 
-# Confirm upload
+# Publish only after explicit confirmation. An empty answer cancels the upload
+# and leaves the image in Docker's local storage.
 echo ""
 echo "Docker image built successfully."
 echo "Docker image: $IMAGE"
@@ -137,7 +155,9 @@ case "${confirmation,,}" in
         ;;
 esac
 
-# Log in to Docker Hub if required
+# Read Docker's config from DOCKER_CONFIG or the default ~/.docker directory.
+# Credential-related entries make the script skip the login prompt. The push
+# itself determines whether the available credentials can publish the image.
 echo ""
 docker_config="${DOCKER_CONFIG:-$HOME/.docker}/config.json"
 
@@ -154,7 +174,7 @@ else
     fi
 fi
 
-# Upload image
+# Push the local tag to Docker Hub and report any failure.
 echo ""
 echo "Uploading Docker image..."
 
@@ -165,7 +185,7 @@ if ! docker push "$IMAGE"; then
     exit 1
 fi
 
-# Success
+# Report success after Docker confirms the push.
 echo ""
 echo "Docker image uploaded successfully."
 echo "Docker image: $IMAGE"
